@@ -115,6 +115,9 @@ def make_handler(shutdown_event):
     info_lock = threading.Lock()
 
     class Handler(http.server.BaseHTTPRequestHandler):
+        # Bound idle socket I/O while draining workers, without timing out gather_info().
+        timeout = 2
+
         def do_GET(self):
             if self.path == "/exit":
                 self.send_response(200)

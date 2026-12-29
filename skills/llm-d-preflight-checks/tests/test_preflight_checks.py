@@ -77,6 +77,7 @@ class PreflightServerTests(unittest.TestCase):
         with socket.socket() as reservation:
             reservation.bind(("127.0.0.1", 0))
             port = reservation.getsockname()[1]
+        self.server_address = ("127.0.0.1", port)
         opener = build_opener(ProxyHandler({}))
 
         def get(path, timeout=5):
@@ -159,6 +160,15 @@ class PreflightServerTests(unittest.TestCase):
             self.assertIn("test diagnostics 3", response[1])
             self.assertEqual(get("/info"), response)
             self.assertEqual((state / "calls").read_text().splitlines(), ["1", "2", "3"])
+
+    def test_idle_connection_does_not_prevent_exit(self):
+        with self.server() as (_, process, get), socket.create_connection(
+            self.server_address, timeout=5
+        ):
+            self.assertEqual(get("/exit")[0], 200)
+            stdout, stderr = process.communicate(timeout=5)
+            self.assertEqual(process.returncode, 0, stderr)
+            self.assertIn("Continuing...", stdout)
 
     def test_exit_waits_for_in_flight_info_response(self):
         with self.server() as (state, process, get):
